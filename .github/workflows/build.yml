@@ -13,6 +13,8 @@ jobs:
     runs-on: ubuntu-latest
     steps:
       - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
 
       - uses: actions/setup-java@v4
         with:
@@ -24,14 +26,21 @@ jobs:
           channel: stable
           cache: true
 
-      - name: Arxivni ochish
+      - name: Eng yangi arxivni ochish
         run: |
-          ZIP=$(ls *.zip | head -n 1)
+          ZIP=""; BEST=0
+          for f in *.zip; do
+            T=$(git log -1 --format=%ct -- "$f")
+            if [ "${T:-0}" -gt "$BEST" ]; then BEST=$T; ZIP="$f"; fi
+          done
           echo "Arxiv: $ZIP"
           unzip -q -o "$ZIP" -d /tmp/src
           SRC=$(dirname "$(find /tmp/src -name pubspec.yaml | head -n 1)")
-          echo "Manba: $SRC"
           cp -r "$SRC/lib" "$SRC/android_res" "$SRC/pubspec.yaml" .
+          if [ -f "$SRC/signing/debug.keystore" ]; then
+            mkdir -p ~/.android
+            cp "$SRC/signing/debug.keystore" ~/.android/debug.keystore
+          fi
 
       - name: Android loyihasini yaratish
         run: |
@@ -44,11 +53,11 @@ jobs:
         run: flutter pub get
 
       - name: APK yig'ish
-        run: flutter build apk --release
+        run: flutter build apk --release --target-platform android-arm64
 
       - name: Releases bo'limiga joylash
         uses: softprops/action-gh-release@v2
         with:
-          tag_name: v1.0.${{ github.run_number }}
-          name: Hamyon v1.0.${{ github.run_number }}
+          tag_name: v1.1.${{ github.run_number }}
+          name: Hamyon v1.1.${{ github.run_number }}
           files: build/app/outputs/flutter-apk/app-release.apk
